@@ -254,10 +254,10 @@ if [ -n "$PATHINSTANCE" ]; then
                 file://*) FORMAT="\n[%s]\nSigLevel = Never\nServer = %s\n" ;;
                 *)        FORMAT="\n[%s]\nSigLevel = Never\nServer = %s/\$repo/os/\$arch\n" ;;
             esac
-            printf "%s %s %s\n" "$FORMAT" "${repositoryname:?}" "${server}" | sudo tee -a "${CONF:?}"
+            printf "$FORMAT" "${repositoryname:?}" "${server}" | sudo tee -a "${CONF:?}"
         }
     fi
-    
+
     if command -v paccache >/dev/null 2>&1; then
         alias cleanrepo='paccache -rvk1 -c /home/http/archrepo/archive'
     fi
