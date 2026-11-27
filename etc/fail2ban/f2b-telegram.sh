@@ -70,14 +70,17 @@ cache_set() {
 
 # get_cached_or_fetch <ip> <kind> <ttl_seconds> <shell_command_string>
 get_cached_or_fetch() {
-    local ip="$1" kind="$2" ttl="$3" fetch_cmd="$4" cached result
+    local ip="$1" kind="$2" ttl="$3" fetch_cmd="$4" cached result rc
     cached=$(cache_get "$ip" "$kind" "$ttl")
     if [ -n "$cached" ]; then
         printf '%s' "$cached"
         return 0
     fi
     result=$(eval "$fetch_cmd")
-    cache_set "$ip" "$kind" "$result"
+    rc=$?
+    if [ "$rc" -eq 0 ] && [ -n "$result" ]; then
+        cache_set "$ip" "$kind" "$result"
+    fi
     printf '%s' "$result"
 }
 
@@ -94,16 +97,16 @@ INPUT_TEXT="[${JAIL_NAME}] IP banned: <code>${IP}</code>
 ${MATCHES}"
 
 if [ -n "$IP" ]; then
-    geo_csv=$(get_cached_or_fetch "$IP" "geo" "$TTL_SECONDS" \
-        "curl -sm3 'http://ip-api.com/csv/$IP?fields=countryCode,country,city,as,isp'")
+    geo_cmd="curl -sm3 \"http://ip-api.com/csv/${IP}?fields=countryCode,country,city,as,isp\""
+    geo_csv=$(get_cached_or_fetch "$IP" "geo" "$TTL_SECONDS" "$geo_cmd")
     IFS=',' read -r cc country city asn isp <<<"$geo_csv"
 
     flag=$(perl -C -e "print map{chr(ord(\$_)+127397)}split//,shift" "$country" 2>/dev/null)
     net=${asn:-$isp}
     info="${flag:- } ${cc:-??}, ${city:-?} / ${net//\"/}"
 
-    sec_json=$(get_cached_or_fetch "$IP" "sec" "$TTL_SECONDS" \
-        "curl -sm3 --get 'https://api.ipregistry.co/$IP' -H 'Authorization: ApiKey $IPREGISTRY_KEY' --data 'fields=security.is_proxy,security.is_vpn,security.is_tor_exit,security.is_relay,security.is_anonymous,security.is_threat,security.is_cloud_provider'")
+    sec_cmd="curl -sm3 --get \"https://api.ipregistry.co/${IP}\" -H \"Authorization: ApiKey ${IPREGISTRY_KEY}\" --data \"fields=security.is_proxy,security.is_vpn,security.is_tor_exit,security.is_relay,security.is_anonymous,security.is_threat,security.is_cloud_provider\""
+    sec_json=$(get_cached_or_fetch "$IP" "sec" "$TTL_SECONDS" "$sec_cmd")
     jget() { grep -oP "\"$1\":\K(true|false)" <<<"$sec_json"; }
 
     hits=()
